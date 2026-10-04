@@ -4,7 +4,7 @@ commands:
   # - show run | no
   - term len 0
   - show run
-  - show version
+  # - show version
   # - show module
   # - show cdp neighbor | ex SEP
   # - show cdp neighbor detail

@@ -10,10 +10,10 @@ from device_info_lib import DeviceInfo, SetConnectionParams
 async def main():
     start_time = time.time()
 
-    # device_type = "cisco_ios"
+    device_type = "cisco_ios"
     # device_type = "arista_eos"
     # device_type = "juniper_junos"
-    device_type = "cumulus_vx"
+    # device_type = "cumulus_vx"
     # device_type = "linux"
 
     connection_params = SetConnectionParams(device_type)
@@ -29,11 +29,13 @@ async def main():
 
     device_info = DeviceInfo(commands_list, global_device_params)
 
-    tasks = [asyncio.create_task(device_info.configure_from_file(ip)) for ip in ip_list]
+    tasks = [asyncio.create_task(
+        device_info.configure_from_file(ip)) for ip in ip_list]
     results = await asyncio.gather(*tasks)
 
     for result in results:
-        device_info.save_output(result["device_hostname"], result["commands_output"])
+        device_info.save_output(
+            result["device_hostname"], result["commands_output"])
 
     print("Please check device logs for any errors")
 
