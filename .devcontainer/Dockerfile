@@ -1,28 +1,29 @@
-FROM mcr.microsoft.com/devcontainers/python:3.11
+ARG BASE_IMAGE=mcr.microsoft.com/devcontainers/python:3.11
+FROM ${BASE_IMAGE}
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install system packages including zsh
-RUN echo "\n=============== Setting up environment... ===============\n" && \
-    sudo apt-get update && sudo apt-get install -y \
-    git \
-    wget \
-    curl \
+USER root
+
+# Automatically apply archive.debian.org workaround only if base OS is Debian 11 (bullseye)
+RUN . /etc/os-release && \
+    if [ "${VERSION_CODENAME}" = "bullseye" ]; then \
+    echo "Detected Debian Bullseye (EOL) — repointing apt sources to archive.debian.org..." && \
+    sed -i 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' /etc/apt/sources.list && \
+    sed -i 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' /etc/apt/sources.list && \
+    sed -i '/bullseye-updates/d' /etc/apt/sources.list && \
+    echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until; \
+    fi && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
     iputils-ping \
     fping \
-    zsh \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
-# Set zsh as the default shell for vscode user
-RUN chsh -s $(which zsh) vscode
-
-# # Add ll alias to zsh configuration
-# RUN echo "alias ll='ls -alF'" >> /home/vscode/.zshrc
-
-# Install Python packages
-RUN echo "\n=============== Upgrading pip and installing python packages... ===============\n" && \
-    pip install --upgrade pip && \
-    pip install \
+# Upgrade pip and install additional Python tools
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir \
     ansible \
     asyncio \
     black \
@@ -43,8 +44,21 @@ RUN echo "\n=============== Upgrading pip and installing python packages... ====
     requests \
     rich \
     xmltodict \
-    yamlordereddictloader \ 
+    yamlordereddictloader \
     'anta[cli]'
 
-# # Ensure vscode owns the zshrc file
-# RUN chown vscode:vscode /home/vscode/.zshrc
+# printf "${HEADER_START} Installing Asyncio netdev... ${HEADER_END}" && \
+RUN rm -rf /tmp/netdev && \
+    git clone --depth 1 https://github.com/swamaki/netdev.git /tmp/netdev && \
+    pip install --no-cache-dir /tmp/netdev && \
+    rm -rf /tmp/netdev
+
+# Set zsh as default shell for the container user
+ARG USERNAME=vscode
+RUN if id "$USERNAME" >/dev/null 2>&1; then \
+    chsh -s "$(which zsh)" "$USERNAME"; \
+    elif id "vscode" >/dev/null 2>&1; then \
+    chsh -s "$(which zsh)" vscode; \
+    fi
+
+USER ${USERNAME}

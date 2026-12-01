@@ -1,63 +1,47 @@
 #!/usr/bin/env bash
-# set -e
+set -e
 
-#------------------------------------------------------------
-######################### setup #########################
-#------------------------------------------------------------
+# --------------------------------------- #
+# Style & Colors
+# --------------------------------------- #
+BLACK_FG="$(tput setaf 0 2>/dev/null || printf '\033[30m')"
+YELLOW_BG="$(tput setab 3 2>/dev/null || printf '\033[43m')"
+RESET="$(tput sgr0 2>/dev/null || printf '\033[0m')"
+BOLD="$(tput bold 2>/dev/null || printf '\033[1m')"
 
-# Define color variables
-# 0 = Black, 1 = Red, 2 = Green, 3 = Yellow, 4 = Blue, 7 = White
-BLACK_FG := $(shell tput setaf 0)
-GREEN_BG := $(shell tput setab 2)
-YELLOW_BG := $(shell tput setab 3)
-RESET  := $(shell tput sgr0)
-BOLD   := $(shell tput bold)
+HEADER_START="\n=============== ${BOLD}${BLACK_FG}${YELLOW_BG}"
+HEADER_END="${RESET} ===============\n"
 
-# Style
-HEADER_START := \n=============== $(BOLD)$(BLACK_FG)$(YELLOW_BG)
-HEADER_END   := $(RESET) ===============\n
+# --------------------------------------- #
+# ZSH & Oh-My-Zsh Setup
+# --------------------------------------- #
+echo -e "${HEADER_START} Configuring ZSH & Autosuggestions... ${HEADER_END}"
 
-#------------------------------------------------------------
-########################## script ###########################
-#------------------------------------------------------------
-
-echo -e "$(HEADER_START) Installing ZSH Autosuggestions... $(HEADER_END)"
-
-# Install zsh-autosuggestions plugin
-git clone https://github.com/zsh-users/zsh-autosuggestions \
-    ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
-
-# Make sure .zshrc exists
-if [ ! -f ~/.zshrc ]; then
-    cp /usr/share/oh-my-zsh/templates/zshrc.zsh-template ~/.zshrc
+# Install Oh My Zsh unattended if not already present
+if [ ! -d "$HOME/.oh-my-zsh" ]; then
+    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
 fi
 
-# Add plugin if not already added
-if ! grep -q "zsh-autosuggestions" ~/.zshrc; then
-    sed -i 's/plugins=(/plugins=(zsh-autosuggestions /' ~/.zshrc
+# Install zsh-autosuggestions idempotently
+ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+if [ ! -d "$ZSH_CUSTOM/plugins/zsh-autosuggestions" ]; then
+    git clone https://github.com/zsh-users/zsh-autosuggestions \
+        "$ZSH_CUSTOM/plugins/zsh-autosuggestions"
 fi
 
-echo -e "$(HEADER_START) Autosuggestions installed. $(HEADER_END)"
+# Ensure .zshrc exists and enable plugin
+touch "$HOME/.zshrc"
+if grep -q "^plugins=(" "$HOME/.zshrc"; then
+    if ! grep -q "zsh-autosuggestions" "$HOME/.zshrc"; then
+        sed -i 's/^plugins=(/plugins=(zsh-autosuggestions /' "$HOME/.zshrc"
+    fi
+else
+    echo "plugins=(git zsh-autosuggestions)" >> "$HOME/.zshrc"
+fi
 
+# Add ll alias if not present
+if ! grep -q "alias ll=" "$HOME/.zshrc"; then
+    echo "alias ll='ls -alF'" >> "$HOME/.zshrc"
+fi
 
-# echo -e "$(HEADER_START) Upgrading pip... $(HEADER_END)"
-# pip install --upgrade pip
-
-# echo -e "$(HEADER_START) Installing ANTA... $(HEADER_END)"
-# pip install 'anta[cli]'
-
-# echo -e "$(HEADER_START) Setting up environment... $(HEADER_END)"
-# sudo apt-get update
-# sudo apt-get install -y git
-# sudo apt-get install -y wget
-# sudo apt-get install -y curl
-# sudo apt-get install -y iputils-ping
-# sudo apt-get install -y fping
-
-echo -e "$(HEADER_START) ✅ loaded vars in .env for ANTA  $(HEADER_END)"
-
-echo -e "$(HEADER_START) Installing Asyncio netdev...  $(HEADER_END)"
-rm -rf /tmp/netdev/
-git clone https://github.com/swamaki/netdev.git /tmp/netdev/
-pip install /tmp/netdev/
-rm -rf /tmp/netdev/
+echo -e "${HEADER_START} ✅ Completed Devcontainer setup ${HEADER_END}"
